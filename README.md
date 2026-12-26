@@ -1,21 +1,25 @@
-# perceptual-mpeg7
+# mpeg7
+
+Version 0.1.0
 
 Rust implementation of the MPEG-7 Video Signature fine descriptor using FFmpeg conventions.
+
+[**Benchmark results**](#performance) · **1.69× to 6.29× speedup** over the reference across 4 inputs. Rust used **40.99% to 84.10% less time** per call. All 4 outputs matched.
 
 ## Usage
 
 Add the library to a Rust project with Cargo.
 
 ```sh
-cargo add --git https://github.com/3esmit/perceptual-mpeg7.git perceptual-mpeg7
+cargo add --git https://github.com/3esmit/rust-mpeg7.git --branch codex/hash-compatibility-benchmarks mpeg7
 ```
 
 ```rust
-use perceptual_mpeg7::Rgb;
+use mpeg7::Rgb;
 
 let rgb = vec![127; 64 * 64 * 3];
 let image = Rgb { width: 64, height: 64, pixels: &rgb };
-let signature = perceptual_mpeg7::hash(&[image, image], &[]).unwrap();
+let signature = mpeg7::hash(&[image, image], &[]).unwrap();
 ```
 
 Pass 1 to 16,384 frames in display order at one frame per second, with each side between 32 and 4096 pixels. Repeat each original 8-bit Y sample in all three RGB channels in row-major order. Pass `&[]` for `thumbnails`.
@@ -24,32 +28,32 @@ The `Vec<String>` contains one descriptor per retained frame. Each string has 38
 
 The algorithm measures ten groups of spatial features on a 32×32 luma grid. It drops frames with zero confidence, so a clip of flat frames yields an empty vector.
 
-## Implementation notes
+## Performance
 
-Rust maps each grid cell to its source bounds and sums contiguous runs of luma samples, avoiding division for each pixel. It selects the threshold for each feature group without fully sorting the values. Counting at least 174 nonzero quantized differences out of 348 gives the same frame selection as testing FFmpeg’s upper median for nonzero confidence.
+Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
 
-### Lossless index storage
+Sizes list frame count, width and height. FFmpeg processes the same luma plane and writes XML. Rust receives three identical channels and returns the signatures in memory.
 
-Five ternary values fit into one byte since 3⁵ is 243. A 380-value descriptor then occupies 76 bytes instead of 1,138 ASCII bytes, saving 93.32%. Unpack the five base-three digits before computing the mean absolute difference. Round-trip checks recovered every tested value. This is an optional storage format. The public API and hashing cost are unchanged.
+### `hash` vs. FFmpeg 7.1.5
 
-## Performance and resource use
+| Input | Time vs. reference | Speedup | Rust (µs) | Reference (µs) |
+| --- | ---: | ---: | ---: | ---: |
+| 4×64×64 noise | **84.10% less** | 6.29× | 175.08 | 1,101.106 |
+| 5×1280×720 noise | **40.99% less** | 1.69× | 10,232.847 | 17,339.913 |
+| 10×720×480 pattern | **48.30% less** | 1.93× | 8,339.4 | 16,131.648 |
+| 16×317×188 pattern | **68.06% less** | 3.13× | 2,880.361 | 9,018.922 |
 
-The v7 run checked all 4 cases below against freshly executed references and the v6 outputs. The v6 column gives the earlier Rust median for the same input. The two runs were independent, so changes between releases also reflect machine load.
+<details>
+<summary>hash — latency, throughput, CPU, memory, allocations and I/O</summary>
 
-Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process ran on one logical CPU. Different cases could run concurrently. Times are per call. Sizes list frame count, width and height. FFmpeg processes the same luma plane and writes XML. Rust receives three identical channels and returns the signatures in memory.
+Each row uses 51 warm Rust calls and 21 reference calls. CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations.
 
-CPU is mean process time per call. Peak RSS includes the input, libraries and runtime. PSS counts a proportional share of resident pages. VM includes virtual reservations. Rust used one thread.
-
-### `hash` and FFmpeg 7.1.5
-
-All 4 outputs matched. Rust had a lower median in 4 of 4 cases. Each row uses 51 warm Rust calls and 21 reference calls. A ratio above 1 favors Rust.
-
-| Input | v6 µs | v7 µs | v7 p95 µs | Ref µs | Ref p95 µs | Ref / Rust | Calls/s |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 4×64×64 noise | 76.37 | 175.1 | 472.5 | 1101.1 | 2442.5 | 6.289× | 5711.7 |
-| 5×1280×720 noise | 4456.1 | 10,233 | 13,488 | 17,340 | 25,409 | 1.695× | 97.72 |
-| 10×720×480 pattern | 3575.2 | 8339.4 | 10,552 | 16,132 | 22,979 | 1.934× | 119.9 |
-| 16×317×188 pattern | 1213.1 | 2880.4 | 4300.7 | 9018.9 | 21,578 | 3.131× | 347.2 |
+| Input | Rust p95 µs | Ref p95 µs | Rust calls/s |
+| --- | ---: | ---: | ---: |
+| 4×64×64 noise | 472.5 | 2442.5 | 5711.7 |
+| 5×1280×720 noise | 13,488 | 25,409 | 97.72 |
+| 10×720×480 pattern | 10,552 | 22,979 | 119.9 |
+| 16×317×188 pattern | 4300.7 | 21,578 | 347.2 |
 
 | Input | CPU µs | Ref CPU µs | Peak RSS MiB | Ref RSS MiB | End PSS MiB | Peak VM MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -57,9 +61,6 @@ All 4 outputs matched. Rust had a lower median in 4 of 4 cases. Each row uses 51
 | 5×1280×720 noise | 9560.3 | 17,407 | 15.13 | 32.00 | 14.41 | 23.21 |
 | 10×720×480 pattern | 8409.1 | 16,517 | 11.71 | 29.84 | 10.98 | 23.21 |
 | 16×317×188 pattern | 3041.8 | 11,483 | 4.68 | 26.83 | 3.95 | 11.21 |
-
-<details>
-<summary>Rust allocations, throughput and operating system counters</summary>
 
 Each heap column is in bytes. The allocation counts separate new allocations and reallocations. Growth sums requests plus positive resize increments. Output is live heap held by the returned value.
 
@@ -102,23 +103,21 @@ Disk traffic, block I/O operations and scheduling counters below cover the full 
 <details>
 <summary>Measurement method</summary>
 
-The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. First call reports one cold measurement. A separate CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
+Tests used Rust 1.90.0 in release mode on Linux x86-64 with an Intel Xeon Platinum 8370C. Each process used one logical CPU. Different inputs could run concurrently.
 
-A separate Rust executable records live heap bytes above the pre-call baseline. The input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the cases and reference versions shown.
+The Rust timer covers the public call on in-memory input after five warm-ups. It excludes startup, input loading, result checks and destruction. The CPU batch includes result destruction. Calls/s is the reciprocal of the median. The p95 column uses nearest rank.
 
-</details>
-
-<details>
-<summary>Other implementations in the earlier benchmark</summary>
-
-The following timings come from the previous comparison on its standard input. They are kept separate because the measurement sessions and some output formats differ.
-
-| Earlier input | Implementation | Median µs | p95 µs | Output or scope |
-| --- | --- | ---: | ---: | ---: |
-| 10×720×480 | FFmpeg 4.2.2 CLI | 12,055 | 12,935 | same output, includes startup |
-| 10×720×480 | FFmpeg 7.1.5 CLI | 85,601 | 93,783 | same output, includes startup |
+A separate Rust executable measures live heap bytes above the pre-call baseline. Input, stack space and allocator overhead are excluded. All 11 warm allocation checks agreed. Exact agreement applies to the inputs and reference profiles shown.
 
 </details>
+
+## Implementation notes
+
+Rust maps each grid cell to its source bounds and sums contiguous runs of luma samples, avoiding division for each pixel. It selects the threshold for each feature group without fully sorting the values. Counting at least 174 nonzero quantized differences out of 348 gives the same frame selection as testing FFmpeg’s upper median for nonzero confidence.
+
+### Lossless index storage
+
+Five ternary values fit into one byte since 3⁵ is 243. A 380-value descriptor then occupies 76 bytes instead of 1,138 ASCII bytes, saving 93.32%. Unpack the five base-three digits before computing the mean absolute difference.
 
 ## Development
 
@@ -130,6 +129,6 @@ Run `cargo test --all-features` with Rust 1.90 or later.
 
 ## Origin and license
 
-Original Rust implementation at revision `cf2593cf24a7f5633393ce2afda87690086749eb`. See [AGPL-3.0-or-later](https://github.com/3esmit/perceptual-mpeg7/blob/c4d01c07280cf8d885d5ed2bb58706197d304ec9/LICENSE).
+This Rust implementation is licensed under [AGPL-3.0-or-later](https://github.com/3esmit/rust-mpeg7/blob/main/LICENSE).
 
 The original [algorithm](src/algorithm.rs) retains its [GPL-2.0-or-later](GPL-2.txt) license and copyright notice.
