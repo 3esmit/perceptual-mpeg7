@@ -4,7 +4,13 @@ Version 0.1.0
 
 Rust implementation of the MPEG-7 Video Signature fine descriptor using FFmpeg conventions.
 
-[**Benchmark results**](#performance) · **1.69× to 6.29× speedup** over the reference across 4 inputs. Rust used **40.99% to 84.10% less time** per call. All 4 outputs matched.
+| Reference | Median time saved | Speedup range | Rust faster | Exact matches |
+| --- | ---: | ---: | ---: | ---: |
+| FFmpeg 7.1.5 | **58.18%** | 1.69×–6.29× | 4/4 | 4/4 |
+
+The reference writes XML. Rust returns signatures in memory.
+
+Each case counts equally in the median. [See per-input timings and resource use](#performance).
 
 ## Usage
 
@@ -30,7 +36,7 @@ The algorithm measures ten groups of spatial features on a 32×32 luma grid. It 
 
 ## Performance
 
-Times are medians per call. **Time vs. reference** shows the percentage of time saved or added. **Speedup** is reference time divided by Rust time. Values above 1× favor Rust.
+Times are medians per call. Time saved is the difference between the reference and Rust times divided by the reference time. Speedup is the reference time divided by the Rust time. Values above 1× favor Rust.
 
 Sizes list frame count, width and height. FFmpeg processes the same luma plane and writes XML. Rust receives three identical channels and returns the signatures in memory.
 
