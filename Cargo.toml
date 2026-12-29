@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.90"
 description = "Rust implementation of the MPEG-7 Video Signature fine descriptor using FFmpeg conventions."
+keywords = ["mpeg7", "video-signature", "video-fingerprinting", "video-hashing", "ffmpeg"]
 license = "AGPL-3.0-or-later AND GPL-2.0-or-later"
 repository = "https://github.com/3esmit/rust-mpeg7"
 
